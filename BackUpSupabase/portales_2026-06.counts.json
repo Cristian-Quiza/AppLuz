@@ -1,0 +1,18 @@
+﻿{
+    "generated_at":  "2026-06-30T00:09:29.9340256-05:00",
+    "source":  "supabase_postgres",
+    "backup_file":  "C:\\SoftwareProyects\\Personales\\AppLuz\\BackUpSupabase\\portales_2026-06.dump",
+    "restore_validation":  "failed",
+    "source_counts":  {
+                          "usuarios":  41,
+                          "manzanas":  4,
+                          "viviendas":  53,
+                          "tarifas":  2,
+                          "lecturas":  150,
+                          "facturas":  135,
+                          "facturacion_mensual":  135,
+                          "pagos":  1,
+                          "configuraciones":  248
+                      },
+    "restore_error":  "Comando fallÃ³ con cÃ³digo 2: C:\\Program Files\\PostgreSQL\\17\\bin\\psql.exe postgresql://postgres:***@127.0.0.1:5432/postgres -X -v ON_ERROR_STOP=1 -c SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = \u0027portales_paraiso_restore_check\u0027;"
+}

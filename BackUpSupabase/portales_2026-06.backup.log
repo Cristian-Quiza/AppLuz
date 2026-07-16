@@ -1,0 +1,534 @@
+﻿=== Backup iniciado 2026-06-29 23:38:34 ===
+=== Backup iniciado 2026-06-29 23:39:34 ===
+=== Backup iniciado 2026-06-29 23:40:09 ===
+=== Backup iniciado 2026-06-29 23:44:08 ===
+pg_dump: last built-in OID is 16383
+pg_dump: reading extensions
+pg_dump: identifying extension members
+pg_dump: reading schemas
+pg_dump: reading user-defined tables
+pg_dump: reading user-defined functions
+pg_dump: reading user-defined types
+pg_dump: reading procedural languages
+pg_dump: reading user-defined aggregate functions
+pg_dump: reading user-defined operators
+pg_dump: reading user-defined access methods
+pg_dump: reading user-defined operator classes
+pg_dump: reading user-defined operator families
+pg_dump: reading user-defined text search parsers
+pg_dump: reading user-defined text search templates
+pg_dump: reading user-defined text search dictionaries
+pg_dump: reading user-defined text search configurations
+pg_dump: reading user-defined foreign-data wrappers
+pg_dump: reading user-defined foreign servers
+pg_dump: reading default privileges
+pg_dump: reading user-defined collations
+pg_dump: reading user-defined conversions
+pg_dump: reading type casts
+pg_dump: reading transforms
+pg_dump: reading table inheritance information
+pg_dump: reading event triggers
+pg_dump: finding extension tables
+pg_dump: finding inheritance relationships
+pg_dump: reading column info for interesting tables
+pg_dump: finding table default expressions
+pg_dump: finding table check constraints
+pg_dump: flagging inherited columns in subtables
+pg_dump: reading partitioning data
+pg_dump: reading indexes
+pg_dump: flagging indexes in partitioned tables
+pg_dump: reading extended statistics
+pg_dump: reading constraints
+pg_dump: reading triggers
+pg_dump: reading rewrite rules
+pg_dump: reading policies
+pg_dump: reading row-level security policies
+pg_dump: reading publications
+pg_dump: reading publication membership of tables
+pg_dump: reading publication membership of schemas
+pg_dump: reading subscriptions
+pg_dump: reading subscription membership of tables
+pg_dump: reading large objects
+pg_dump: reading dependency data
+pg_dump: saving encoding = UTF8
+pg_dump: saving "standard_conforming_strings = on"
+pg_dump: saving "search_path = "
+pg_dump: saving database definition
+pg_dump: dumping contents of table "auth.audit_log_entries"
+pg_dump: dumping contents of table "auth.custom_oauth_providers"
+pg_dump: dumping contents of table "auth.flow_state"
+pg_dump: dumping contents of table "auth.identities"
+pg_dump: dumping contents of table "auth.instances"
+pg_dump: dumping contents of table "auth.mfa_amr_claims"
+pg_dump: dumping contents of table "auth.mfa_challenges"
+pg_dump: dumping contents of table "auth.mfa_factors"
+pg_dump: dumping contents of table "auth.oauth_authorizations"
+pg_dump: dumping contents of table "auth.oauth_client_states"
+pg_dump: dumping contents of table "auth.oauth_clients"
+pg_dump: dumping contents of table "auth.oauth_consents"
+pg_dump: dumping contents of table "auth.one_time_tokens"
+pg_dump: dumping contents of table "auth.refresh_tokens"
+pg_dump: dumping contents of table "auth.saml_providers"
+pg_dump: dumping contents of table "auth.saml_relay_states"
+pg_dump: dumping contents of table "auth.schema_migrations"
+pg_dump: dumping contents of table "auth.sessions"
+pg_dump: dumping contents of table "auth.sso_domains"
+pg_dump: dumping contents of table "auth.sso_providers"
+pg_dump: dumping contents of table "auth.users"
+pg_dump: dumping contents of table "auth.webauthn_challenges"
+pg_dump: dumping contents of table "auth.webauthn_credentials"
+pg_dump: dumping contents of table "public.configuraciones"
+pg_dump: dumping contents of table "public.facturacion_mensual"
+pg_dump: dumping contents of table "public.facturas"
+pg_dump: dumping contents of table "public.lecturas"
+pg_dump: dumping contents of table "public.manzanas"
+pg_dump: dumping contents of table "public.pagos"
+pg_dump: dumping contents of table "public.tarifas"
+pg_dump: dumping contents of table "public.usuarios"
+pg_dump: dumping contents of table "public.viviendas"
+pg_dump: dumping contents of table "realtime.schema_migrations"
+pg_dump: dumping contents of table "realtime.subscription"
+pg_dump: dumping contents of table "storage.buckets"
+pg_dump: dumping contents of table "storage.buckets_analytics"
+pg_dump: dumping contents of table "storage.buckets_vectors"
+pg_dump: dumping contents of table "storage.migrations"
+pg_dump: dumping contents of table "storage.objects"
+pg_dump: dumping contents of table "storage.s3_multipart_uploads"
+pg_dump: dumping contents of table "storage.s3_multipart_uploads_parts"
+pg_dump: dumping contents of table "storage.vector_indexes"
+pg_dump: dumping contents of table "vault.secrets"
+
+t
+
+41
+
+t
+
+4
+
+t
+
+53
+
+t
+
+2
+
+t
+
+150
+
+t
+
+135
+
+t
+
+135
+
+t
+
+1
+
+t
+
+248
+
+psql: error: connection to server at "127.0.0.1", port 5432 failed: FATAL:  password authentication failed for user "postgres"
+
+=== Backup iniciado 2026-06-29 23:46:13 ===
+pg_dump: last built-in OID is 16383
+pg_dump: reading extensions
+pg_dump: identifying extension members
+pg_dump: reading schemas
+pg_dump: reading user-defined tables
+pg_dump: reading user-defined functions
+pg_dump: reading user-defined types
+pg_dump: reading procedural languages
+pg_dump: reading user-defined aggregate functions
+pg_dump: reading user-defined operators
+pg_dump: reading user-defined access methods
+pg_dump: reading user-defined operator classes
+pg_dump: reading user-defined operator families
+pg_dump: reading user-defined text search parsers
+pg_dump: reading user-defined text search templates
+pg_dump: reading user-defined text search dictionaries
+pg_dump: reading user-defined text search configurations
+pg_dump: reading user-defined foreign-data wrappers
+pg_dump: reading user-defined foreign servers
+pg_dump: reading default privileges
+pg_dump: reading user-defined collations
+pg_dump: reading user-defined conversions
+pg_dump: reading type casts
+pg_dump: reading transforms
+pg_dump: reading table inheritance information
+pg_dump: reading event triggers
+pg_dump: finding extension tables
+pg_dump: finding inheritance relationships
+pg_dump: reading column info for interesting tables
+pg_dump: finding table default expressions
+pg_dump: flagging inherited columns in subtables
+pg_dump: reading partitioning data
+pg_dump: reading indexes
+pg_dump: flagging indexes in partitioned tables
+pg_dump: reading extended statistics
+pg_dump: reading constraints
+pg_dump: reading triggers
+pg_dump: reading rewrite rules
+pg_dump: reading policies
+pg_dump: reading row-level security policies
+pg_dump: reading publications
+pg_dump: reading publication membership of tables
+pg_dump: reading publication membership of schemas
+pg_dump: reading subscriptions
+pg_dump: reading subscription membership of tables
+pg_dump: reading dependency data
+pg_dump: saving encoding = UTF8
+pg_dump: saving "standard_conforming_strings = on"
+pg_dump: saving "search_path = "
+pg_dump: saving database definition
+pg_dump: dumping contents of table "public.configuraciones"
+pg_dump: dumping contents of table "public.facturacion_mensual"
+pg_dump: dumping contents of table "public.facturas"
+pg_dump: dumping contents of table "public.lecturas"
+pg_dump: dumping contents of table "public.manzanas"
+pg_dump: dumping contents of table "public.pagos"
+pg_dump: dumping contents of table "public.tarifas"
+pg_dump: dumping contents of table "public.usuarios"
+pg_dump: dumping contents of table "public.viviendas"
+
+t
+
+41
+
+t
+
+4
+
+t
+
+53
+
+t
+
+2
+
+t
+
+150
+
+t
+
+135
+
+t
+
+135
+
+t
+
+1
+
+t
+
+248
+
+psql: error: connection to server at "127.0.0.1", port 5432 failed: FATAL:  password authentication failed for user "postgres"
+
+=== Backup iniciado 2026-06-29 23:47:33 ===
+pg_dump: last built-in OID is 16383
+pg_dump: reading extensions
+pg_dump: identifying extension members
+pg_dump: reading schemas
+pg_dump: reading user-defined tables
+pg_dump: reading user-defined functions
+pg_dump: reading user-defined types
+pg_dump: reading procedural languages
+pg_dump: reading user-defined aggregate functions
+pg_dump: reading user-defined operators
+pg_dump: reading user-defined access methods
+pg_dump: reading user-defined operator classes
+pg_dump: reading user-defined operator families
+pg_dump: reading user-defined text search parsers
+pg_dump: reading user-defined text search templates
+pg_dump: reading user-defined text search dictionaries
+pg_dump: reading user-defined text search configurations
+pg_dump: reading user-defined foreign-data wrappers
+pg_dump: reading user-defined foreign servers
+pg_dump: reading default privileges
+pg_dump: reading user-defined collations
+pg_dump: reading user-defined conversions
+pg_dump: reading type casts
+pg_dump: reading transforms
+pg_dump: reading table inheritance information
+pg_dump: reading event triggers
+pg_dump: finding extension tables
+pg_dump: finding inheritance relationships
+pg_dump: reading column info for interesting tables
+pg_dump: finding table default expressions
+pg_dump: flagging inherited columns in subtables
+pg_dump: reading partitioning data
+pg_dump: reading indexes
+pg_dump: flagging indexes in partitioned tables
+pg_dump: reading extended statistics
+pg_dump: reading constraints
+pg_dump: reading triggers
+pg_dump: reading rewrite rules
+pg_dump: reading policies
+pg_dump: reading row-level security policies
+pg_dump: reading publications
+pg_dump: reading publication membership of tables
+pg_dump: reading publication membership of schemas
+pg_dump: reading subscriptions
+pg_dump: reading subscription membership of tables
+pg_dump: reading dependency data
+pg_dump: saving encoding = UTF8
+pg_dump: saving "standard_conforming_strings = on"
+pg_dump: saving "search_path = "
+pg_dump: saving database definition
+pg_dump: dumping contents of table "public.configuraciones"
+pg_dump: dumping contents of table "public.facturacion_mensual"
+pg_dump: dumping contents of table "public.facturas"
+pg_dump: dumping contents of table "public.lecturas"
+pg_dump: dumping contents of table "public.manzanas"
+pg_dump: dumping contents of table "public.pagos"
+pg_dump: dumping contents of table "public.tarifas"
+pg_dump: dumping contents of table "public.usuarios"
+pg_dump: dumping contents of table "public.viviendas"
+
+t
+
+41
+
+t
+
+4
+
+t
+
+53
+
+t
+
+2
+
+t
+
+150
+
+t
+
+135
+
+t
+
+135
+
+t
+
+1
+
+t
+
+248
+
+psql: error: connection to server at "127.0.0.1", port 5432 failed: FATAL:  password authentication failed for user "postgres"
+
+=== Backup iniciado 2026-06-30 00:06:30 ===
+pg_dump: last built-in OID is 16383
+pg_dump: reading extensions
+pg_dump: identifying extension members
+pg_dump: reading schemas
+pg_dump: reading user-defined tables
+pg_dump: reading user-defined functions
+pg_dump: reading user-defined types
+pg_dump: reading procedural languages
+pg_dump: reading user-defined aggregate functions
+pg_dump: reading user-defined operators
+pg_dump: reading user-defined access methods
+pg_dump: reading user-defined operator classes
+pg_dump: reading user-defined operator families
+pg_dump: reading user-defined text search parsers
+pg_dump: reading user-defined text search templates
+pg_dump: reading user-defined text search dictionaries
+pg_dump: reading user-defined text search configurations
+pg_dump: reading user-defined foreign-data wrappers
+pg_dump: reading user-defined foreign servers
+pg_dump: reading default privileges
+pg_dump: reading user-defined collations
+pg_dump: reading user-defined conversions
+pg_dump: reading type casts
+pg_dump: reading transforms
+pg_dump: reading table inheritance information
+pg_dump: reading event triggers
+pg_dump: finding extension tables
+pg_dump: finding inheritance relationships
+pg_dump: reading column info for interesting tables
+pg_dump: finding table default expressions
+pg_dump: flagging inherited columns in subtables
+pg_dump: reading partitioning data
+pg_dump: reading indexes
+pg_dump: flagging indexes in partitioned tables
+pg_dump: reading extended statistics
+pg_dump: reading constraints
+pg_dump: reading triggers
+pg_dump: reading rewrite rules
+pg_dump: reading policies
+pg_dump: reading row-level security policies
+pg_dump: reading publications
+pg_dump: reading publication membership of tables
+pg_dump: reading publication membership of schemas
+pg_dump: reading subscriptions
+pg_dump: reading subscription membership of tables
+pg_dump: reading dependency data
+pg_dump: saving encoding = UTF8
+pg_dump: saving "standard_conforming_strings = on"
+pg_dump: saving "search_path = "
+pg_dump: saving database definition
+pg_dump: dumping contents of table "public.configuraciones"
+pg_dump: dumping contents of table "public.facturacion_mensual"
+pg_dump: dumping contents of table "public.facturas"
+pg_dump: dumping contents of table "public.lecturas"
+pg_dump: dumping contents of table "public.manzanas"
+pg_dump: dumping contents of table "public.pagos"
+pg_dump: dumping contents of table "public.tarifas"
+pg_dump: dumping contents of table "public.usuarios"
+pg_dump: dumping contents of table "public.viviendas"
+
+t
+
+41
+
+t
+
+4
+
+t
+
+53
+
+t
+
+2
+
+t
+
+150
+
+t
+
+135
+
+t
+
+135
+
+t
+
+1
+
+t
+
+248
+
+psql: error: connection to server at "127.0.0.1", port 5432 failed: FATAL:  password authentication failed for user "postgres"
+
+=== Backup iniciado 2026-06-30 00:08:47 ===
+pg_dump: last built-in OID is 16383
+pg_dump: reading extensions
+pg_dump: identifying extension members
+pg_dump: reading schemas
+pg_dump: reading user-defined tables
+pg_dump: reading user-defined functions
+pg_dump: reading user-defined types
+pg_dump: reading procedural languages
+pg_dump: reading user-defined aggregate functions
+pg_dump: reading user-defined operators
+pg_dump: reading user-defined access methods
+pg_dump: reading user-defined operator classes
+pg_dump: reading user-defined operator families
+pg_dump: reading user-defined text search parsers
+pg_dump: reading user-defined text search templates
+pg_dump: reading user-defined text search dictionaries
+pg_dump: reading user-defined text search configurations
+pg_dump: reading user-defined foreign-data wrappers
+pg_dump: reading user-defined foreign servers
+pg_dump: reading default privileges
+pg_dump: reading user-defined collations
+pg_dump: reading user-defined conversions
+pg_dump: reading type casts
+pg_dump: reading transforms
+pg_dump: reading table inheritance information
+pg_dump: reading event triggers
+pg_dump: finding extension tables
+pg_dump: finding inheritance relationships
+pg_dump: reading column info for interesting tables
+pg_dump: finding table default expressions
+pg_dump: flagging inherited columns in subtables
+pg_dump: reading partitioning data
+pg_dump: reading indexes
+pg_dump: flagging indexes in partitioned tables
+pg_dump: reading extended statistics
+pg_dump: reading constraints
+pg_dump: reading triggers
+pg_dump: reading rewrite rules
+pg_dump: reading policies
+pg_dump: reading row-level security policies
+pg_dump: reading publications
+pg_dump: reading publication membership of tables
+pg_dump: reading publication membership of schemas
+pg_dump: reading subscriptions
+pg_dump: reading subscription membership of tables
+pg_dump: reading dependency data
+pg_dump: saving encoding = UTF8
+pg_dump: saving "standard_conforming_strings = on"
+pg_dump: saving "search_path = "
+pg_dump: saving database definition
+pg_dump: dumping contents of table "public.configuraciones"
+pg_dump: dumping contents of table "public.facturacion_mensual"
+pg_dump: dumping contents of table "public.facturas"
+pg_dump: dumping contents of table "public.lecturas"
+pg_dump: dumping contents of table "public.manzanas"
+pg_dump: dumping contents of table "public.pagos"
+pg_dump: dumping contents of table "public.tarifas"
+pg_dump: dumping contents of table "public.usuarios"
+pg_dump: dumping contents of table "public.viviendas"
+
+t
+
+41
+
+t
+
+4
+
+t
+
+53
+
+t
+
+2
+
+t
+
+150
+
+t
+
+135
+
+t
+
+135
+
+t
+
+1
+
+t
+
+248
+
+psql: error: connection to server at "127.0.0.1", port 5432 failed: FATAL:  password authentication failed for user "postgres"
+

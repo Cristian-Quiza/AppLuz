@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     # OJO: esto invalida los tokens emitidos en reinicios. En prod siempre setearlo via env.
     SECRET_KEY: str = ""
 
+    # Primer periodo de cobro (AAAA-MM) que ven los propietarios en el portal.
+    PORTAL_DESDE: str = "2027-01"
+
     # CSV de orígenes permitidos. Vacío = no CORS extra (usa solo same-origin).
     BACKEND_CORS_ORIGINS: str = "http://localhost:5173,http://localhost:8001"
 
@@ -54,6 +57,12 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> List[str]:
         return [o.strip() for o in self.BACKEND_CORS_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def portal_desde_periodo(self) -> int:
+        """PORTAL_DESDE como AAAAMM (p. ej. 202701)."""
+        ano, mes = self.PORTAL_DESDE.split("-")
+        return int(ano) * 100 + int(mes)
 
     @property
     def is_production(self) -> bool:

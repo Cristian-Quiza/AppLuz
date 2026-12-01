@@ -1,3 +1,5 @@
+import re
+
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, func as sql_func, or_
 from sqlalchemy.exc import IntegrityError
@@ -399,7 +401,9 @@ class FacturaService:
             db.commit()
             db.refresh(lectura_next)
 
-            if lectura_next.lectura_actual is not None:
+            factura_next = FacturaService.get_factura_by_periodo(db, vivienda_id, ano_next, mes_next)
+            # Un cobro promediado no depende de las lecturas: no se recalcula.
+            if lectura_next.lectura_actual is not None and not (factura_next and factura_next.es_manual):
                 FacturaService.upsert_factura_desde_lectura(db, lectura_next, usuario_id)
 
             recalculados += 1
@@ -449,6 +453,96 @@ class FacturaService:
         db.commit()
         db.refresh(lectura)
         return lectura
+
+    @staticmethod
+    def calcular_promedio_cobro(db: Session, vivienda_id: int, ano: int, mes: int, meses: int) -> dict:
+        """Promedio del valor del mes (subtotal) de las últimas `meses` facturas anteriores al periodo."""
+        facturas = db.query(Factura).filter(
+            Factura.vivienda_id == vivienda_id,
+            (Factura.ano < ano) | ((Factura.ano == ano) & (Factura.mes < mes)),
+            Factura.subtotal > 0,
+            Factura.estado != EstadoFacturaEnum.ANULADA,
+        ).order_by(Factura.ano.desc(), Factura.mes.desc()).limit(meses).all()
+        if not facturas:
+            raise ValueError("La vivienda no tiene cobros anteriores para promediar")
+        return {
+            "promedio": round(sum(f.subtotal for f in facturas) / len(facturas), 2),
+            "meses_usados": [{"ano": f.ano, "mes": f.mes, "subtotal": f.subtotal} for f in facturas],
+        }
+
+    @staticmethod
+    def aplicar_cobro_promediado(db: Session, vivienda_id: int, ano: int, mes: int, meses: int, usuario_id: int) -> Factura:
+        """Cobra el periodo con el promedio de meses anteriores (contador dañado): la lectura queda congelada."""
+        vivienda = db.query(Vivienda).filter(Vivienda.id == vivienda_id).first()
+        if not vivienda:
+            raise ValueError("Vivienda no encontrada")
+        if vivienda.estado != "activo":
+            raise ValueError("La vivienda está inactiva")
+
+        calculo = FacturaService.calcular_promedio_cobro(db, vivienda_id, ano, mes, meses)
+        factura = FacturaService.get_factura_by_periodo(db, vivienda_id, ano, mes)
+        if factura and db.query(Pago).filter(Pago.factura_id == factura.id).count() > 0:
+            raise ValueError("La factura de este periodo ya tiene pagos; no se puede promediar")
+
+        lectura = db.query(Lectura).filter(
+            Lectura.vivienda_id == vivienda_id, Lectura.ano == ano, Lectura.mes == mes
+        ).first()
+        lectura_previa = db.query(Lectura).filter(
+            Lectura.vivienda_id == vivienda_id,
+            (Lectura.ano < ano) | ((Lectura.ano == ano) & (Lectura.mes < mes)),
+        ).order_by(Lectura.ano.desc(), Lectura.mes.desc()).first()
+        if lectura_previa and lectura_previa.lectura_actual is not None:
+            lectura_congelada = lectura_previa.lectura_actual
+        elif lectura and lectura.lectura_anterior is not None:
+            lectura_congelada = lectura.lectura_anterior
+        else:
+            lectura_congelada = 0
+
+        if not lectura:
+            lectura = Lectura(vivienda_id=vivienda_id, ano=ano, mes=mes, usuario_id=usuario_id)
+            db.add(lectura)
+        lectura.lectura_anterior = lectura_congelada
+        lectura.lectura_actual = lectura_congelada
+        lectura.consumo = 0
+        lectura.estado = "facturada"
+        lectura.usuario_id = usuario_id
+
+        meses_txt = ", ".join(f"{m['ano']}-{m['mes']:02d}" for m in calculo["meses_usados"])
+        valores = {
+            "numero_factura": f"PP-{ano}{mes:02d}-{vivienda_id:04d}",
+            "tarifa_id": None,
+            "usuario_creador_id": usuario_id,
+            "lectura_anterior": lectura_congelada,
+            "lectura_actual": lectura_congelada,
+            "consumo": 0,
+            "kwh_subsidiados": 0,
+            "kwh_excedente": 0,
+            "costo_subsidiado": 0,
+            "costo_excedente": 0,
+            "subtotal_energia": 0,
+            "cargo_alumbrado": 0,
+            "cargo_seguridad": 0,
+            "cargo_toma_lectura": 0,
+            "cargo_administracion": 0,
+            "subtotal": calculo["promedio"],
+            "total": calculo["promedio"],
+            "saldo_anterior": FacturaService._get_saldo_anterior(db, vivienda_id, ano, mes),
+            "es_manual": True,
+            "observaciones": f"Cobro promediado de {len(calculo['meses_usados'])} meses ({meses_txt})",
+        }
+        if factura:
+            for key, value in valores.items():
+                setattr(factura, key, value)
+            if factura.estado in [EstadoFacturaEnum.ANULADA, EstadoFacturaEnum.CORREGIDA]:
+                factura.estado = EstadoFacturaEnum.PENDIENTE
+        else:
+            factura = Factura(vivienda_id=vivienda_id, ano=ano, mes=mes, estado=EstadoFacturaEnum.PENDIENTE, **valores)
+            db.add(factura)
+
+        db.commit()
+        db.refresh(factura)
+        FacturaService.upsert_facturacion_mensual(db, factura)
+        return factura
 
     @staticmethod
     def update_lectura(db: Session, lectura_id: int, data: dict, usuario_id: int) -> Optional[Lectura]:
@@ -610,6 +704,9 @@ class FacturaService:
             existente.subtotal = calculo["subtotal"]
             existente.saldo_anterior = calculo["saldo_anterior"]
             existente.total = calculo["total"]
+            if existente.es_manual:  # se ingresó una lectura real: deja de ser cobro promediado
+                existente.es_manual = False
+                existente.observaciones = None
             if existente.estado in [EstadoFacturaEnum.ANULADA, EstadoFacturaEnum.CORREGIDA]:
                 existente.estado = EstadoFacturaEnum.PENDIENTE
             db.commit()
@@ -807,6 +904,13 @@ class FacturaService:
                     cobros_fijos = 0
                     total_factura = 0
 
+            cobro_promediado = bool(factura and factura.es_manual)
+            if cobro_promediado:
+                # Cobro promediado: el valor es el guardado en la factura, no el de las lecturas.
+                cargo_toma_lectura = cargo_alumbrado = cargo_seguridad = cargo_administracion = 0
+                cobros_fijos = 0
+                total_factura = factura.subtotal or 0
+
             is_activa = vivienda.estado == "activo"
             rows.append(
                 LecturaPlanillaRow(
@@ -838,7 +942,9 @@ class FacturaService:
                     factura_id=factura.id if factura else None,
                     factura_estado=factura.estado if factura else None,
                     lectura_estado=lectura.estado if lectura and lectura.estado else "borrador",
-                    requiere_lectura=is_activa and (lectura is None)
+                    requiere_lectura=is_activa and (lectura is None),
+                    cobro_promediado=cobro_promediado,
+                    observaciones=factura.observaciones if cobro_promediado else None,
                 )
             )
 
@@ -1303,6 +1409,17 @@ class FacturaService:
         )
     
     @staticmethod
+    def _coincide_casa(vivienda: Vivienda, casa: Optional[str]) -> bool:
+        """casa = 'manzana-casa' (p. ej. '184-05' o 'MZ 184 C 5'): compara los dos números."""
+        numeros = [int(n) for n in re.findall(r"\d+", casa or "")]
+        if len(numeros) != 2:
+            return False
+        codigo = vivienda.manzana.codigo if vivienda.manzana else ""
+        manzana_num = [int(n) for n in re.findall(r"\d+", codigo or "")] or [vivienda.manzana_id]
+        casa_num = [int(n) for n in re.findall(r"\d+", vivienda.numero_casa or "")]
+        return manzana_num[0] == numeros[0] and casa_num[:1] == [numeros[1]]
+
+    @staticmethod
     def importar_pagos(db: Session, data: list[PagoImportData], usuario_id: int) -> dict:
         results = {
             "success": 0,
@@ -1318,13 +1435,22 @@ class FacturaService:
                 vivienda_id = None
                 propietario_info = f"Cédula: {item.cliente}"
                 
-                todas_viviendas = db.query(Vivienda).all()
-                for v in todas_viviendas:
-                    if v.cedula and v.cedula.strip().replace(' ', '') == cliente_limpio:
-                        vivienda = v
-                        vivienda_id = v.id
-                        propietario_info = f"{v.propietario} - MZ {v.manzana_id} Casa {v.numero_casa}"
-                        break
+                candidatas = [
+                    v for v in db.query(Vivienda).all()
+                    if v.cedula and v.cedula.strip().replace(' ', '') == cliente_limpio
+                ]
+                if len(candidatas) > 1:
+                    # Cédula con varias casas: la fila debe decir cuál (columna casa = "manzana-casa", p. ej. 184-05).
+                    candidatas = [v for v in candidatas if FacturaService._coincide_casa(v, item.casa)]
+                    if len(candidatas) != 1:
+                        results["errors"].append(
+                            f"❌ Cédula {item.cliente}: tiene varias casas; indica la casa (manzana-casa) en la columna 'casa'"
+                        )
+                        continue
+                if candidatas:
+                    vivienda = candidatas[0]
+                    vivienda_id = vivienda.id
+                    propietario_info = f"{vivienda.propietario} - MZ {vivienda.manzana_id} Casa {vivienda.numero_casa}"
                 
                 factura = None
                 if vivienda_id:

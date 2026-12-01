@@ -1,13 +1,33 @@
 # Plan de Despliegue — Portales del Paraíso
 
-Arquitectura aprobada: **frontend en Vercel + backend en otro proveedor**.
+Arquitectura elegida (dic-2026): **frontend en Cloudflare Pages + backend en Render + base en Supabase**.
+Las secciones de Vercel/Railway de más abajo quedan como referencia; los pasos vigentes son estos:
+
+### Backend en Render
+1. Render → New → Blueprint → repo `Cristian-Quiza/AppLuz`. Toma `render.yaml` de la raíz.
+2. Completar en el panel: `DATABASE_URL` (Supabase, con la contraseña **ya rotada**), `SECRET_KEY` (paso 1.2) y `BACKEND_CORS_ORIGINS` = URL de Cloudflare Pages.
+3. Comprobar `https://<servicio>.onrender.com/health` → `{"status":"healthy"}` y que `/api/v1/docs` responda 404.
+4. Plan gratuito: el servicio se duerme tras 15 min sin uso y tarda ~1 min en despertar.
+
+### Frontend en Cloudflare Pages
+1. Cloudflare → Workers & Pages → Create → Pages → conectar `Cristian-Quiza/AppLuz`.
+2. Root directory `LuzPostalesParaiso/frontend`, build `npm run build`, output `dist`.
+3. Variable `VITE_API_BASE_URL` = `https://<servicio>.onrender.com` (sin `/api/v1`).
+4. `public/_redirects` ya está para que las rutas (`/cliente`, `/facturacion`…) funcionen al recargar.
+
+### Portal de propietarios
+- Ven recibos y pagos desde `PORTAL_DESDE` (2027-01). Entran con su cédula y en el primer ingreso deben crear contraseña.
+- Si alguien la olvida: Usuarios → Restablecer (vuelve a la cédula y le pide crear otra).
+
+### Supabase en plan gratuito
+Se pausa tras días sin actividad (pasó en oct y nov 2026). Con el portal público conviene el plan Pro o un ping diario a la base.
 
 ---
 
 ## 1. Pre-flight (hacer ANTES del primer deploy)
 
 ### 1.1 Rotar la contraseña de Supabase
-La contraseña actual (`NXbqPAYMbAl2p6FW`) está en `.env` local. Aunque NO fue commiteada al repo, conviene rotarla porque:
+La contraseña anterior estuvo escrita en este archivo y quedó en el historial de git: **hay que rotarla sí o sí**. Además:
 - Estuvo en archivos locales que podrían sincronizarse con cualquier servicio en la nube.
 - Buenas prácticas: rotar credenciales antes de cualquier push importante.
 

@@ -18,6 +18,7 @@ import FacturacionPage from '@/pages/control-pagos';
 import ControlCobrosPagosPage from '@/pages/control-cobros-pagos';
 import ClientePortalPage from '@/pages/cliente-portal';
 import UsuariosPage from '@/pages/usuarios';
+import CambiarClavePage from '@/pages/cambiar-clave';
 import { api } from '@/lib/api';
 import { getLecturasOffline, deleteLecturaOffline, getSyncQueue, clearSyncQueueItem } from '@/lib/indexeddb';
 import '@/index.css';
@@ -94,12 +95,15 @@ function SyncProvider({ children }: { children: React.ReactNode }) {
 }
 
 function ProtectedRoute({ children, clienteOnly = false }: { children: React.ReactNode; clienteOnly?: boolean }) {
-  const { isAuthenticated, usuario } = useAuthStore();
+  const { isAuthenticated, usuario, debeCambiarClave } = useAuthStore();
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
   if (clienteOnly && usuario?.rol !== 'cliente') {
     return <Navigate to="/dashboard" replace />;
+  }
+  if (clienteOnly && debeCambiarClave) {
+    return <CambiarClavePage />;
   }
   if (!clienteOnly && usuario?.rol === 'cliente') {
     return <Navigate to="/cliente" replace />;

@@ -20,6 +20,19 @@ export interface Token {
   access_token: string;
   token_type: string;
   usuario: Usuario;
+  debe_cambiar_clave?: boolean;
+}
+
+export interface ClientePago {
+  id: number;
+  fecha_pago: string;
+  monto: number;
+  referencia?: string | null;
+  metodo_pago?: string | null;
+  casa: string;
+  numero_factura?: string | null;
+  ano_cobro?: number | null;
+  mes_cobro?: number | null;
 }
 
 export interface Manzana {
@@ -270,6 +283,13 @@ export interface LecturaPlanillaRow {
   factura_estado?: EstadoFactura;
   lectura_estado?: string;
   requiere_lectura: boolean;
+  cobro_promediado?: boolean;
+  observaciones?: string | null;
+}
+
+export interface CobroPromedio {
+  promedio: number;
+  meses_usados: { ano: number; mes: number; subtotal: number }[];
 }
 
 export interface ClienteFactura {

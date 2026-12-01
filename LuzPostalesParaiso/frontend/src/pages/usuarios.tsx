@@ -39,6 +39,18 @@ export default function UsuariosPage() {
     },
   });
 
+  const restablecerClaveMutation = useMutation({
+    mutationFn: (usuario: Usuario) => api.post(`/usuarios/${usuario.id}/restablecer-clave`, {}, token || undefined),
+    onSuccess: (_, usuario) => {
+      toast.success('Contraseña restablecida', {
+        description: `${usuario.nombre_completo} entra con su cédula y deberá crear una contraseña nueva.`,
+      });
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : 'No se pudo restablecer la contraseña');
+    },
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -71,6 +83,7 @@ export default function UsuariosPage() {
                   <TableHead>Email</TableHead>
                   <TableHead>Rol</TableHead>
                   <TableHead>Estado</TableHead>
+                  <TableHead className="text-right">Contraseña</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -81,6 +94,22 @@ export default function UsuariosPage() {
                     <TableCell>{usuario.email}</TableCell>
                     <TableCell>{usuario.rol}</TableCell>
                     <TableCell>{usuario.is_active ? 'Activo' : 'Inactivo'}</TableCell>
+                    <TableCell className="text-right">
+                      {usuario.rol === 'cliente' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={restablecerClaveMutation.isPending}
+                          onClick={() => {
+                            if (window.confirm(`¿Restablecer la contraseña de ${usuario.nombre_completo} a su cédula?`)) {
+                              restablecerClaveMutation.mutate(usuario);
+                            }
+                          }}
+                        >
+                          Restablecer
+                        </Button>
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

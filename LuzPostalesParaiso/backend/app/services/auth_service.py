@@ -20,6 +20,22 @@ class AuthService:
         return usuario
     
     @staticmethod
+    def debe_cambiar_clave(usuario: Usuario) -> bool:
+        """Un propietario cuya clave sigue siendo su cédula (usuario) debe crear una propia."""
+        return usuario.rol == RoleEnum.CLIENTE and verify_password(usuario.username, usuario.hashed_password)
+
+    @staticmethod
+    def cambiar_clave(db: Session, usuario: Usuario, clave_actual: str, clave_nueva: str) -> None:
+        if not verify_password(clave_actual, usuario.hashed_password):
+            raise ValueError("La contraseña actual no es correcta")
+        if len(clave_nueva) < 8:
+            raise ValueError("La contraseña nueva debe tener al menos 8 caracteres")
+        if clave_nueva == usuario.username:
+            raise ValueError("La contraseña nueva no puede ser tu cédula")
+        usuario.hashed_password = get_password_hash(clave_nueva)
+        db.commit()
+
+    @staticmethod
     def create_token(usuario: Usuario) -> Token:
         access_token = create_access_token(
             data={"sub": usuario.username, "id": usuario.id, "rol": usuario.rol.value},
@@ -28,7 +44,8 @@ class AuthService:
         return Token(
             access_token=access_token,
             token_type="bearer",
-            usuario=usuario
+            usuario=usuario,
+            debe_cambiar_clave=AuthService.debe_cambiar_clave(usuario),
         )
     
     @staticmethod

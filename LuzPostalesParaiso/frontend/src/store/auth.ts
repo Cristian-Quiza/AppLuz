@@ -9,6 +9,8 @@ interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
+  debeCambiarClave: boolean;
+  marcarClaveCambiada: () => void;
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
   clearError: () => void;
@@ -22,6 +24,9 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       isLoading: false,
       error: null,
+      debeCambiarClave: false,
+
+      marcarClaveCambiada: () => set({ debeCambiarClave: false }),
 
       login: async (username: string, password: string) => {
         set({ isLoading: true, error: null });
@@ -32,6 +37,7 @@ export const useAuthStore = create<AuthState>()(
             token: response.access_token,
             isAuthenticated: true,
             isLoading: false,
+            debeCambiarClave: !!response.debe_cambiar_clave,
           });
         } catch (error) {
           set({
@@ -48,6 +54,7 @@ export const useAuthStore = create<AuthState>()(
           token: null,
           isAuthenticated: false,
           error: null,
+          debeCambiarClave: false,
         });
       },
 
@@ -57,7 +64,12 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'auth-storage',
-      partialize: (state) => ({ token: state.token, usuario: state.usuario, isAuthenticated: state.isAuthenticated }),
+      partialize: (state) => ({
+        token: state.token,
+        usuario: state.usuario,
+        isAuthenticated: state.isAuthenticated,
+        debeCambiarClave: state.debeCambiarClave,
+      }),
     }
   )
 );

@@ -59,6 +59,11 @@ class Token(BaseModel):
     access_token: str
     token_type: str
     usuario: UsuarioResponse
+    debe_cambiar_clave: bool = False
+
+class CambiarClaveRequest(BaseModel):
+    clave_actual: str
+    clave_nueva: str
 
 class ManzanaCreate(BaseModel):
     codigo: str = Field(..., min_length=1, max_length=20)
@@ -276,6 +281,7 @@ class PagoImportData(BaseModel):
     fecha_recaudo: datetime
     mes: int
     ano: int
+    casa: Optional[str] = None  # "manzana-casa"; obligatoria solo si la cédula tiene varias casas
 
 class PagoImportResponse(BaseModel):
     success: int
@@ -449,6 +455,23 @@ class LecturaPlanillaRow(BaseModel):
     factura_estado: Optional[EstadoFacturaEnum] = None
     lectura_estado: Optional[str] = "borrador"
     requiere_lectura: bool = True
+    cobro_promediado: bool = False
+    observaciones: Optional[str] = None
+
+class CobroPromedioRequest(BaseModel):
+    vivienda_id: int
+    ano: int = Field(..., ge=2020, le=2100)
+    mes: int = Field(..., ge=1, le=12)
+    meses: int = Field(..., ge=1, le=24)
+
+class CobroPromedioMes(BaseModel):
+    ano: int
+    mes: int
+    subtotal: float
+
+class CobroPromedioResponse(BaseModel):
+    promedio: float
+    meses_usados: List[CobroPromedioMes]
 
 class ClienteFacturaResponse(BaseModel):
     id: int
@@ -469,6 +492,17 @@ class ClienteFacturaResponse(BaseModel):
     saldo: float = 0
     estado: str
     fecha_emision: datetime
+
+class ClientePagoResponse(BaseModel):
+    id: int
+    fecha_pago: datetime
+    monto: float
+    referencia: Optional[str] = None
+    metodo_pago: Optional[str] = None
+    casa: str
+    numero_factura: Optional[str] = None
+    ano_cobro: Optional[int] = None
+    mes_cobro: Optional[int] = None
 
 class ClienteResumenResponse(BaseModel):
     propietario: str

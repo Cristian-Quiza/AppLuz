@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Header, Request
+from fastapi import APIRouter, Depends, HTTPException, status, Header, Request, Query
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
@@ -27,8 +27,10 @@ from app.schemas.schemas import (
     ConfiguracionResponse, HistorialPeriodoResponse, PagoImportData,
     PagoImportResponse, PagoDetalleResponse, LecturaPlanillaRow,
     FacturacionMensualResponse, ClienteResumenResponse, ClienteFacturaResponse,
-    ClientePerfilResponse, HistoricoImportRow, HistoricoImportResponse
+    ClientePerfilResponse, HistoricoImportRow, HistoricoImportResponse,
+    CobroPromedioRequest, CobroPromedioResponse, CambiarClaveRequest, ClientePagoResponse
 )
+from app.core.config import settings
 from app.services import auth_service, factura_service, manzana_service, vivienda_service, configuracion_service
 from app.utils.security import decode_token, get_password_hash
 
@@ -283,7 +285,7 @@ def get_current_user(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Usuario no encontrado o inactivo")
     if usuario.rol == RoleEnum.CLIENTE:
         allowed_prefixes = ("/api/v1/cliente",)
-        allowed_paths = ("/api/v1/auth/me",)
+        allowed_paths = ("/api/v1/auth/me", "/api/v1/auth/cambiar-clave")
         if not request.url.path.startswith(allowed_prefixes) and request.url.path not in allowed_paths:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceso exclusivo del portal de propietario")
     return usuario
@@ -299,6 +301,15 @@ def _normalize_username_part(value: str) -> str:
     normalized = unicodedata.normalize("NFKD", value or "")
     ascii_text = normalized.encode("ascii", "ignore").decode("ascii")
     return re.sub(r"[^a-z0-9]+", "", ascii_text.lower())
+
+def _exigir_cliente_habilitado(current_user: Usuario) -> None:
+    if current_user.rol != RoleEnum.CLIENTE:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Endpoint exclusivo para clientes")
+    if auth_service.AuthService.debe_cambiar_clave(current_user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Debes crear tu contraseña antes de ver tus recibos")
+
+def _visible_en_portal(ano_cobro: int, mes_cobro: int) -> bool:
+    return ano_cobro * 100 + mes_cobro >= settings.portal_desde_periodo
 
 def _cliente_cedula(current_user: Usuario) -> str:
     if current_user.email and current_user.email.endswith("@clientes.portales.local"):
@@ -323,6 +334,32 @@ def login(usuario: UsuarioLogin, db: Session = Depends(get_db)):
     if not db_usuario:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales incorrectas")
     return auth_service.AuthService.create_token(db_usuario)
+
+@router.post("/auth/cambiar-clave")
+def cambiar_clave(
+    data: CambiarClaveRequest,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user)
+):
+    try:
+        auth_service.AuthService.cambiar_clave(db, current_user, data.clave_actual, data.clave_nueva)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    return {"ok": True}
+
+@router.post("/usuarios/{usuario_id}/restablecer-clave")
+def restablecer_clave_cliente(
+    usuario_id: int,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_roles([RoleEnum.SUPER_ADMIN]))
+):
+    """Vuelve la clave de un propietario a su cédula; deberá crear una nueva al entrar."""
+    usuario = db.query(Usuario).filter(Usuario.id == usuario_id).first()
+    if not usuario or usuario.rol != RoleEnum.CLIENTE:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Propietario no encontrado")
+    usuario.hashed_password = get_password_hash(usuario.username)
+    db.commit()
+    return {"ok": True}
 
 @router.get("/auth/me", response_model=UsuarioResponse)
 def get_me(current_user: Usuario = Depends(get_current_user)):
@@ -570,6 +607,33 @@ def aprobar_lectura_facturacion(
 ):
     try:
         return factura_service.FacturaService.aprobar_lectura_facturacion(db, data, current_user.id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+
+@router.get("/facturacion/promedio", response_model=CobroPromedioResponse)
+def get_promedio_cobro(
+    vivienda_id: int,
+    ano: int,
+    mes: int,
+    meses: int = Query(..., ge=1, le=24),
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_roles([RoleEnum.SUPER_ADMIN, RoleEnum.EDITOR]))
+):
+    try:
+        return factura_service.FacturaService.calcular_promedio_cobro(db, vivienda_id, ano, mes, meses)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+
+@router.post("/facturacion/promediar", response_model=FacturaResponse)
+def aplicar_cobro_promediado(
+    data: CobroPromedioRequest,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_roles([RoleEnum.SUPER_ADMIN, RoleEnum.EDITOR]))
+):
+    try:
+        return factura_service.FacturaService.aplicar_cobro_promediado(
+            db, data.vivienda_id, data.ano, data.mes, data.meses, current_user.id
+        )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
 
@@ -1420,8 +1484,7 @@ def _cliente_factura_response(factura: Factura, vivienda: Vivienda, manzana: Opt
     )
 
 def _cliente_facturas(db: Session, current_user: Usuario, ano: Optional[int] = None, mes: Optional[int] = None, estado: Optional[str] = None) -> list[ClienteFacturaResponse]:
-    if current_user.rol != RoleEnum.CLIENTE:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Endpoint exclusivo para clientes")
+    _exigir_cliente_habilitado(current_user)
     cedula = _cliente_cedula(current_user)
     viviendas = db.query(Vivienda).filter(Vivienda.cedula == cedula).all()
     if not viviendas:
@@ -1435,6 +1498,8 @@ def _cliente_facturas(db: Session, current_user: Usuario, ano: Optional[int] = N
     rows = []
     for factura in facturas:
         ano_cobro, mes_cobro = _factura_periodo_cobro(factura)
+        if not _visible_en_portal(ano_cobro, mes_cobro):
+            continue
         if ano is not None and ano_cobro != ano:
             continue
         if mes is not None and mes_cobro != mes:
@@ -1505,12 +1570,51 @@ def get_cliente_resumen(
         facturas=facturas,
     )
 
+@router.get("/cliente/pagos", response_model=list[ClientePagoResponse])
+def get_cliente_pagos(
+    ano: Optional[int] = None,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user)
+):
+    _exigir_cliente_habilitado(current_user)
+    viviendas = {v.id: v for v in db.query(Vivienda).filter(Vivienda.cedula == _cliente_cedula(current_user)).all()}
+    if not viviendas:
+        return []
+    manzanas = {manzana.id: manzana for manzana in db.query(Manzana).all()}
+    pagos = db.query(models.Pago).outerjoin(Factura, models.Pago.factura_id == Factura.id).filter(
+        (models.Pago.vivienda_id.in_(viviendas.keys())) | (Factura.vivienda_id.in_(viviendas.keys()))
+    ).order_by(models.Pago.fecha_pago.desc()).all()
+
+    rows = []
+    for pago in pagos:
+        factura = pago.factura
+        if factura:
+            ano_cobro, mes_cobro = _factura_periodo_cobro(factura)
+        else:  # abono sin factura: cuenta el mes en que se pagó
+            ano_cobro, mes_cobro = pago.fecha_pago.year, pago.fecha_pago.month
+        if not _visible_en_portal(ano_cobro, mes_cobro) or (ano is not None and ano_cobro != ano):
+            continue
+        vivienda = viviendas.get(pago.vivienda_id or (factura.vivienda_id if factura else None))
+        rows.append(ClientePagoResponse(
+            id=pago.id,
+            fecha_pago=pago.fecha_pago,
+            monto=pago.monto,
+            referencia=pago.referencia,
+            metodo_pago=pago.metodo_pago,
+            casa=_casa_label(vivienda, manzanas.get(vivienda.manzana_id)) if vivienda else "-",
+            numero_factura=factura.numero_factura if factura else None,
+            ano_cobro=ano_cobro if factura else None,
+            mes_cobro=mes_cobro if factura else None,
+        ))
+    return rows
+
 @router.get("/cliente/facturas/{factura_id}/pdf")
 def get_cliente_factura_pdf(
     factura_id: int,
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(get_current_user)
 ):
+    _exigir_cliente_habilitado(current_user)
     cedula = _cliente_cedula(current_user)
     factura = db.query(Factura).filter(Factura.id == factura_id).first()
     if not factura:
@@ -1518,8 +1622,10 @@ def get_cliente_factura_pdf(
     vivienda = db.query(Vivienda).filter(Vivienda.id == factura.vivienda_id, Vivienda.cedula == cedula).first()
     if not vivienda:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Factura no pertenece al cliente")
-    manzana = db.query(Manzana).filter(Manzana.id == vivienda.manzana_id).first()
     ano_cobro, mes_cobro = _factura_periodo_cobro(factura)
+    if not _visible_en_portal(ano_cobro, mes_cobro):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Factura no encontrada")
+    manzana = db.query(Manzana).filter(Manzana.id == vivienda.manzana_id).first()
     pdf_bytes = _build_factura_pdf([(1, factura, vivienda, manzana, ano_cobro, mes_cobro)], two_per_page=False)
     filename = f"factura-{cedula} {_month_name(mes_cobro)} - {ano_cobro}.pdf"
     return StreamingResponse(

@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarDays, CheckCircle, Download, LogOut, Receipt, Search, Share2, UserCircle, WalletCards } from 'lucide-react';
 import { api, apiUrl } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
-import { ClienteFactura, ClientePerfil, ClienteResumen } from '@/types';
+import { ClienteFactura, ClientePago, ClientePerfil, ClienteResumen } from '@/types';
 import { formatCurrency, formatKwh, getCurrentPeriod, getMonthName } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -56,11 +56,24 @@ export default function ClientePortalPage() {
     enabled: !!token,
   });
 
-  const { data: resumen, isLoading } = useQuery<ClienteResumen>({
+  const { data: resumen, isLoading, error: resumenError } = useQuery<ClienteResumen>({
     queryKey: ['cliente-resumen', selectedAno, selectedMes],
     queryFn: () => api.get<ClienteResumen>(`/cliente/resumen?${query.toString()}`, token || undefined),
     enabled: !!token,
   });
+
+  const { data: pagos, isLoading: pagosLoading } = useQuery<ClientePago[]>({
+    queryKey: ['cliente-pagos', selectedAno],
+    queryFn: () => api.get<ClientePago[]>(`/cliente/pagos?ano=${selectedAno}`, token || undefined),
+    enabled: !!token,
+  });
+
+  // Sesión guardada de antes del cambio de clave obligatorio: el backend la rechaza hasta crear contraseña.
+  useEffect(() => {
+    if (resumenError instanceof Error && resumenError.message.includes('crear tu contraseña')) {
+      useAuthStore.setState({ debeCambiarClave: true });
+    }
+  }, [resumenError]);
 
   const selectedFactura = useMemo<ClienteFactura | null>(() => {
     const rows = resumen?.facturas || [];
@@ -232,6 +245,41 @@ export default function ClientePortalPage() {
                 </>
               ) : (
                 <p className="text-sm text-white/65">Selecciona una factura para ver el detalle.</p>
+              )}
+            </CardContent>
+          </Card>
+        </section>
+        <section className="mt-5">
+          <Card className="border-white/10 bg-white/[0.08] backdrop-blur">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-white">
+                <WalletCards className="h-5 w-5 text-emerald-300" /> Mis pagos {selectedAno}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {pagosLoading && <p className="text-white/70">Cargando pagos...</p>}
+              {!pagosLoading && (pagos?.length ?? 0) === 0 && (
+                <p className="text-white/70">No hay pagos registrados en {selectedAno}.</p>
+              )}
+              {!!pagos?.length && (
+                <ul className="divide-y divide-white/10">
+                  {pagos.map((pago) => (
+                    <li key={pago.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="font-medium">
+                          {new Date(pago.fecha_pago).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })}
+                        </p>
+                        <p className="text-sm text-white/55">
+                          {pago.numero_factura && pago.mes_cobro && pago.ano_cobro
+                            ? `Recibo ${pago.numero_factura} · ${getMonthName(pago.mes_cobro)} ${pago.ano_cobro}`
+                            : 'Abono a tu cuenta'}
+                          {pago.referencia ? ` · Ref. ${pago.referencia}` : ''} · {pago.casa}
+                        </p>
+                      </div>
+                      <p className="text-lg font-semibold text-emerald-300 tabular-nums">{formatCurrency(pago.monto)}</p>
+                    </li>
+                  ))}
+                </ul>
               )}
             </CardContent>
           </Card>

@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '@/store/auth';
 import { api, apiUrl } from '@/lib/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LecturaPlanillaRow, Factura, Configuracion } from '@/types';
+import { LecturaPlanillaRow, Factura, Configuracion, CobroPromedio } from '@/types';
 import { calcularCobroLectura } from '@/lib/cobros';
 import { formatCurrency, formatKwh, formatReadingInputValue, getCurrentPeriod, getMonthName } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Download, FileSpreadsheet, MessageCircle, Printer, Save, Search, Settings, Trash2, Upload, AlertCircle, SlidersHorizontal, ShieldCheck } from 'lucide-react';
+import { Calculator, Download, FileSpreadsheet, MessageCircle, Printer, Save, Search, Settings, Trash2, Upload, AlertCircle, SlidersHorizontal, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import * as XLSX from 'xlsx';
 
@@ -94,6 +94,9 @@ export function ControlPagosPage({ variant = 'facturacion' }: ControlPagosPagePr
   // Paginación 20 filas por página.
   const PAGE_SIZE = 20;
   const [currentPage, setCurrentPage] = useState(1);
+  const [detalleRow, setDetalleRow] = useState<LecturaPlanillaRow | null>(null);
+  const [promedioRow, setPromedioRow] = useState<LecturaPlanillaRow | null>(null);
+  const [promedioMeses, setPromedioMeses] = useState('3');
 
   const anoCobro = parseInt(selectedAnoCobro);
   const mesCobro = parseInt(selectedMesCobro);
@@ -170,6 +173,32 @@ export function ControlPagosPage({ variant = 'facturacion' }: ControlPagosPagePr
     },
   });
 
+  const mesesPromedio = Number(promedioMeses);
+  const mesesPromedioValido = Number.isInteger(mesesPromedio) && mesesPromedio >= 1 && mesesPromedio <= 24;
+  const { data: promedioPreview, error: promedioError, isFetching: promedioCargando } = useQuery<CobroPromedio>({
+    queryKey: ['cobro-promedio', promedioRow?.vivienda_id, periodoConsumo.ano, periodoConsumo.mes, mesesPromedio],
+    queryFn: () =>
+      api.get<CobroPromedio>(
+        `/facturacion/promedio?vivienda_id=${promedioRow?.vivienda_id}&ano=${periodoConsumo.ano}&mes=${periodoConsumo.mes}&meses=${mesesPromedio}`,
+        token || undefined
+      ),
+    enabled: !!token && !!promedioRow && mesesPromedioValido,
+    retry: false,
+  });
+
+  const aplicarPromedioMutation = useMutation({
+    mutationFn: (payload: { vivienda_id: number; ano: number; mes: number; meses: number }) =>
+      api.post('/facturacion/promediar', payload, token || undefined),
+    onSuccess: () => {
+      toast.success('Cobro promediado aplicado');
+      setPromedioRow(null);
+      ['control-cobros-planilla', 'control-cobros-facturas', 'lecturas', 'facturas', 'dashboard'].forEach((key) =>
+        queryClient.invalidateQueries({ queryKey: [key] })
+      );
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'No se pudo aplicar el promedio'),
+  });
+
   const filteredRows = useMemo(() => {
     const source = (planilla || []).slice().sort((a, b) => {
       const manzanaDiff = Number(a.manzana_id) - Number(b.manzana_id);
@@ -239,7 +268,9 @@ export function ControlPagosPage({ variant = 'facturacion' }: ControlPagosPagePr
     let valorSinSubsidio = row.precio_sin_subsidio;
     let totalFactura = row.total_factura;
 
+    const esPromedioGuardado = row.cobro_promediado && !hasPendingChanges(row);
     if (
+      !esPromedioGuardado &&
       row.estado_vivienda === 'activo' &&
       lecturaActualInput !== null &&
       !Number.isNaN(lecturaActualInput) &&
@@ -1132,24 +1163,28 @@ export function ControlPagosPage({ variant = 'facturacion' }: ControlPagosPagePr
                 <TableRow>
                   <TableHead>CASA</TableHead>
                   <TableHead>NOMBRE</TableHead>
-                  <TableHead>CÉDULA</TableHead>
+                  {isLecturas && <TableHead>CÉDULA</TableHead>}
                   <TableHead>ESTADO VIVIENDA</TableHead>
                   <TableHead className="text-right">L.ANTERIOR</TableHead>
                   <TableHead className="text-right">L.ACTUAL</TableHead>
                   <TableHead className="text-right">CONSUMO</TableHead>
-                  <TableHead className="text-right">CON.SUBSIDIO</TableHead>
-                  <TableHead className="text-right">CON.SIN SUB</TableHead>
-                  <TableHead className="text-right">VALOR SUBSIDIO</TableHead>
-                  <TableHead className="text-right">VALOR SIN SUB</TableHead>
-                  <TableHead className="text-right">TOMA LECTURA</TableHead>
-                  <TableHead className="text-right">ALUMBRADO</TableHead>
-                  <TableHead className="text-right">SEGURIDAD</TableHead>
-                  <TableHead className="text-right">SUBTOTAL</TableHead>
-                  <TableHead className="text-right">DESCUENTO %</TableHead>
-                  <TableHead className="text-right">VALOR DESC.</TableHead>
+                  {isLecturas && (
+                    <>
+                      <TableHead className="text-right">CON.SUBSIDIO</TableHead>
+                      <TableHead className="text-right">CON.SIN SUB</TableHead>
+                      <TableHead className="text-right">VALOR SUBSIDIO</TableHead>
+                      <TableHead className="text-right">VALOR SIN SUB</TableHead>
+                      <TableHead className="text-right">TOMA LECTURA</TableHead>
+                      <TableHead className="text-right">ALUMBRADO</TableHead>
+                      <TableHead className="text-right">SEGURIDAD</TableHead>
+                      <TableHead className="text-right">SUBTOTAL</TableHead>
+                      <TableHead className="text-right">DESCUENTO %</TableHead>
+                      <TableHead className="text-right">VALOR DESC.</TableHead>
+                    </>
+                  )}
                   <TableHead className="text-right">TOTAL A PAGAR</TableHead>
                   <TableHead className="text-right">ESTADO</TableHead>
-                  <TableHead className="text-right">PAGO</TableHead>
+                  {isLecturas && <TableHead className="text-right">PAGO</TableHead>}
                   <TableHead className="text-right">SALDO</TableHead>
                   {!isLecturas && <TableHead className="text-right">ACCIONES</TableHead>}
                 </TableRow>
@@ -1174,9 +1209,26 @@ export function ControlPagosPage({ variant = 'facturacion' }: ControlPagosPagePr
 
                   return (
                     <TableRow key={row.vivienda_id} className={!editable ? 'opacity-60 bg-muted/30' : ''}>
-                      <TableCell className="font-medium">{getCasaLabel(row)}</TableCell>
-                      <TableCell>{row.propietario}</TableCell>
-                      <TableCell>{row.cedula || '-'}</TableCell>
+                      {isLecturas ? (
+                        <>
+                          <TableCell className="font-medium">{getCasaLabel(row)}</TableCell>
+                          <TableCell>{row.propietario}</TableCell>
+                          <TableCell>{row.cedula || '-'}</TableCell>
+                        </>
+                      ) : (
+                        <>
+                          <TableCell className="font-medium whitespace-nowrap">
+                            <button type="button" className="underline-offset-4 hover:underline text-left" onClick={() => setDetalleRow(row)} title="Ver detalle">
+                              {getCasaLabel(row)}
+                            </button>
+                          </TableCell>
+                          <TableCell>
+                            <button type="button" className="underline-offset-4 hover:underline text-left" onClick={() => setDetalleRow(row)} title="Ver detalle">
+                              {row.propietario}
+                            </button>
+                          </TableCell>
+                        </>
+                      )}
                       <TableCell>{row.estado_vivienda.toUpperCase()}</TableCell>
                       <TableCell className="text-right min-w-[130px]">
                         <Input
@@ -1207,62 +1259,88 @@ export function ControlPagosPage({ variant = 'facturacion' }: ControlPagosPagePr
                           <p className="text-xs text-red-600 mt-1">{errorByVivienda[row.vivienda_id]}</p>
                         )}
                       </TableCell>
-                      <TableCell className="text-right">{formatKwh(consumoKwh)}</TableCell>
-                      <TableCell className="text-right">{formatKwh(consumoSubsidiado)}</TableCell>
-                      <TableCell className="text-right">{formatKwh(consumoSinSubsidio)}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(valorSubsidio)}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(valorSinSubsidio)}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(row.cargo_toma_lectura || 0)}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(row.cargo_alumbrado || 0)}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(row.cargo_seguridad || 0)}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(totalFactura || 0)}</TableCell>
-                      <TableCell className="text-right">{descuentoPct.toFixed(1)}%</TableCell>
-                      <TableCell className="text-right">{formatCurrency(descuentoValor)}</TableCell>
+                      <TableCell className="text-right whitespace-nowrap">
+                        {formatKwh(consumoKwh)}
+                        {row.cobro_promediado && !hasPendingChanges(row) && (
+                          <span className="ml-2 rounded bg-violet-500/15 px-1.5 py-0.5 text-xs text-violet-400" title={row.observaciones || undefined}>
+                            Promedio
+                          </span>
+                        )}
+                      </TableCell>
+                      {isLecturas && (
+                        <>
+                          <TableCell className="text-right">{formatKwh(consumoSubsidiado)}</TableCell>
+                          <TableCell className="text-right">{formatKwh(consumoSinSubsidio)}</TableCell>
+                          <TableCell className="text-right">{formatCurrency(valorSubsidio)}</TableCell>
+                          <TableCell className="text-right">{formatCurrency(valorSinSubsidio)}</TableCell>
+                          <TableCell className="text-right">{formatCurrency(row.cargo_toma_lectura || 0)}</TableCell>
+                          <TableCell className="text-right">{formatCurrency(row.cargo_alumbrado || 0)}</TableCell>
+                          <TableCell className="text-right">{formatCurrency(row.cargo_seguridad || 0)}</TableCell>
+                          <TableCell className="text-right">{formatCurrency(totalFactura || 0)}</TableCell>
+                          <TableCell className="text-right">{descuentoPct.toFixed(1)}%</TableCell>
+                          <TableCell className="text-right">{formatCurrency(descuentoValor)}</TableCell>
+                        </>
+                      )}
                       <TableCell className="text-right font-semibold">{formatCurrency(totalFactura)}</TableCell>
                       <TableCell className="text-right uppercase">{estado}</TableCell>
-                      <TableCell className="text-right text-blue-600">{formatCurrency(pago)}</TableCell>
+                      {isLecturas && <TableCell className="text-right text-blue-600">{formatCurrency(pago)}</TableCell>}
                       <TableCell className="text-right">{formatCurrency(saldo)}</TableCell>
                       {!isLecturas && <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
+                        <div className="flex justify-end gap-1">
                           <Button
-                            size="sm"
+                            size="icon"
+                            variant="outline"
+                            disabled={!editable || aplicarPromedioMutation.isPending}
+                            onClick={() => { setPromedioRow(row); setPromedioMeses('3'); }}
+                            className="h-8 w-8 bg-violet-500/10 border-violet-500/30 text-violet-400 hover:bg-violet-500/20 hover:text-violet-300"
+                            title="Cobrar por promedio (contador dañado)"
+                            aria-label="Cobrar por promedio"
+                          >
+                            <Calculator className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="icon"
                             variant="outline"
                             disabled={!row.factura_id}
                             onClick={() => descargarFacturaPdf(row)}
-                            className="bg-blue-500/10 border-blue-500/30 text-blue-400 hover:bg-blue-500/20 hover:text-blue-300"
+                            className="h-8 w-8 bg-blue-500/10 border-blue-500/30 text-blue-400 hover:bg-blue-500/20 hover:text-blue-300"
+                            title="Descargar factura PDF"
+                            aria-label="Descargar factura PDF"
                           >
-                            <Download className="h-4 w-4 mr-1" />
-                            PDF
+                            <Download className="h-4 w-4" />
                           </Button>
                           <Button
-                            size="sm"
+                            size="icon"
                             variant="outline"
                             disabled={!row.factura_id}
                             onClick={() => descargarFacturaPdfSoloMes(row)}
-                            className="bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20 hover:text-amber-300"
+                            className="h-8 w-8 bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20 hover:text-amber-300"
                             title="PDF con consumo SOLO del mes (sin arrastre)"
+                            aria-label="PDF solo del mes"
                           >
-                            <Download className="h-4 w-4 mr-1" />
-                            Solo mes
+                            <FileSpreadsheet className="h-4 w-4" />
                           </Button>
                           <Button
-                            size="sm"
+                            size="icon"
                             variant="outline"
                             disabled={!row.factura_id}
                             onClick={() => enviarFacturaWhatsApp(row)}
-                            className="bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-300"
+                            className="h-8 w-8 bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-300"
+                            title="Enviar por WhatsApp"
+                            aria-label="Enviar por WhatsApp"
                           >
-                            <MessageCircle className="h-4 w-4 mr-1" />
-                            WhatsApp
+                            <MessageCircle className="h-4 w-4" />
                           </Button>
                           <Button
-                            size="sm"
+                            size="icon"
                             variant="destructive"
                             disabled={borrarRegistroMutation.isPending}
                             onClick={() => setRowPendingDelete(row)}
+                            className="h-8 w-8"
+                            title="Borrar registro"
+                            aria-label="Borrar registro"
                           >
-                            <Trash2 className="h-4 w-4 mr-1" />
-                            Borrar
+                            <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
                       </TableCell>}
@@ -1271,7 +1349,7 @@ export function ControlPagosPage({ variant = 'facturacion' }: ControlPagosPagePr
                 })}
                 {filteredRows.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={isLecturas ? 21 : 22} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={isLecturas ? 21 : 10} className="text-center py-8 text-muted-foreground">
                       No hay viviendas para mostrar en este período.
                     </TableCell>
                   </TableRow>
@@ -1431,6 +1509,127 @@ export function ControlPagosPage({ variant = 'facturacion' }: ControlPagosPagePr
             <Button variant="outline" onClick={() => setShowQuickEditDialog(false)}>Cancelar</Button>
             <Button onClick={aplicarEdicionRapida} className="bg-cyan-600 hover:bg-cyan-700">
               Aplicar en tabla
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!detalleRow} onOpenChange={(open) => !open && setDetalleRow(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{detalleRow ? `${getCasaLabel(detalleRow)} · ${detalleRow.propietario}` : 'Detalle'}</DialogTitle>
+          </DialogHeader>
+          {detalleRow && (() => {
+            const v = getValoresCalculados(detalleRow);
+            const filas: [string, string][] = [
+              ['Cédula', detalleRow.cedula || '-'],
+              ['Teléfono', detalleRow.telefono || '-'],
+              ['Estado vivienda', detalleRow.estado_vivienda.toUpperCase()],
+              ['L. anterior', formatKwh(v.lecturaAnteriorInput)],
+              ['L. actual', v.lecturaActualInput === null ? '-' : formatKwh(v.lecturaActualInput)],
+              ['Consumo', formatKwh(v.consumoKwh)],
+              ['Consumo con subsidio', formatKwh(v.consumoSubsidiado)],
+              ['Consumo sin subsidio', formatKwh(v.consumoSinSubsidio)],
+              ['Valor subsidio', formatCurrency(v.valorSubsidio)],
+              ['Valor sin subsidio', formatCurrency(v.valorSinSubsidio)],
+              ['Toma lectura', formatCurrency(detalleRow.cargo_toma_lectura || 0)],
+              ['Alumbrado', formatCurrency(detalleRow.cargo_alumbrado || 0)],
+              ['Seguridad', formatCurrency(detalleRow.cargo_seguridad || 0)],
+              ['Subtotal', formatCurrency(v.totalFactura || 0)],
+              ['Descuento', `${v.descuentoPct.toFixed(1)}% · ${formatCurrency(v.descuentoValor)}`],
+              ['Total a pagar', formatCurrency(v.totalFactura || 0)],
+              ['Pago', formatCurrency(v.pago)],
+              ['Saldo', formatCurrency(v.saldo)],
+              ['Estado', String(v.estado).toUpperCase()],
+            ];
+            return (
+              <div className="space-y-3">
+                {detalleRow.cobro_promediado && detalleRow.observaciones && (
+                  <p className="rounded-md bg-violet-500/10 px-3 py-2 text-sm text-violet-300">{detalleRow.observaciones}</p>
+                )}
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
+                  {filas.map(([label, valor]) => (
+                    <div key={label} className="contents">
+                      <dt className="text-muted-foreground">{label}</dt>
+                      <dd className="text-right font-medium tabular-nums">{valor}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            );
+          })()}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDetalleRow(null)}>Cerrar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!promedioRow} onOpenChange={(open) => !open && setPromedioRow(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Cobrar por promedio</DialogTitle>
+          </DialogHeader>
+          {promedioRow && (
+            <div className="space-y-4 text-sm">
+              <p className="text-muted-foreground">
+                {getCasaLabel(promedioRow)} · {promedioRow.propietario}. Se cobra {getMonthName(mesCobro)} {anoCobro} con el
+                promedio de lo cobrado en meses anteriores. La lectura queda igual a la anterior.
+              </p>
+              <div className="space-y-1.5">
+                <Label htmlFor="promedio-meses">Meses a promediar</Label>
+                <Input
+                  id="promedio-meses"
+                  type="number"
+                  min={1}
+                  max={24}
+                  step={1}
+                  value={promedioMeses}
+                  onChange={(e) => setPromedioMeses(e.target.value)}
+                />
+                {!mesesPromedioValido && <p className="text-xs text-red-500">Escribe un número entre 1 y 24.</p>}
+              </div>
+              {mesesPromedioValido && promedioCargando && <p className="text-muted-foreground">Calculando…</p>}
+              {mesesPromedioValido && promedioError && (
+                <p className="text-red-500">{(promedioError as Error).message}</p>
+              )}
+              {mesesPromedioValido && promedioPreview && !promedioCargando && (
+                <div className="rounded-md border p-3 space-y-2">
+                  <ul className="space-y-1">
+                    {promedioPreview.meses_usados.map((m) => (
+                      <li key={`${m.ano}-${m.mes}`} className="flex justify-between">
+                        <span className="text-muted-foreground">Consumo {getMonthName(m.mes)} {m.ano}</span>
+                        <span className="tabular-nums">{formatCurrency(m.subtotal)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {promedioPreview.meses_usados.length < mesesPromedio && (
+                    <p className="text-xs text-amber-400">
+                      Solo hay {promedioPreview.meses_usados.length} meses con cobro; se promedian esos.
+                    </p>
+                  )}
+                  <div className="flex justify-between border-t pt-2 font-semibold">
+                    <span>Total a cobrar</span>
+                    <span className="tabular-nums">{formatCurrency(promedioPreview.promedio)}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPromedioRow(null)}>Cancelar</Button>
+            <Button
+              disabled={!promedioPreview || !mesesPromedioValido || promedioCargando || aplicarPromedioMutation.isPending}
+              onClick={() =>
+                promedioRow &&
+                aplicarPromedioMutation.mutate({
+                  vivienda_id: promedioRow.vivienda_id,
+                  ano: periodoConsumo.ano,
+                  mes: periodoConsumo.mes,
+                  meses: mesesPromedio,
+                })
+              }
+            >
+              {aplicarPromedioMutation.isPending ? 'Aplicando…' : 'Aplicar promedio'}
             </Button>
           </DialogFooter>
         </DialogContent>

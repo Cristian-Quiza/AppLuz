@@ -25,6 +25,7 @@ type PagoImportRow = {
   fecha_recaudo: string;
   mes: number;
   ano: number;
+  casa: string | null;
 };
 
 export default function RegistroPagosPage() {
@@ -172,6 +173,7 @@ export default function RegistroPagosPage() {
         'fecha_recaudo': '2026-01-02 10:50:00',
         'mes': 1,
         'ano': 2026,
+        'casa': '',
       },
     ];
 
@@ -214,9 +216,11 @@ export default function RegistroPagosPage() {
           fecha: headers.findIndex((h: string) => h.includes('fecha')),
           mes: headers.findIndex((h: string) => h === 'mes'),
           ano: headers.findIndex((h: string) => h === 'ano' || h === 'año'),
+          casa: headers.findIndex((h: string) => h === 'casa' || h === 'vivienda'),
         };
 
-        const missingColumns = Object.entries(colIndex).filter(([key, idx]) => idx === -1 && key !== 'pin').map(([key]) => key);
+        const opcionales = ['pin', 'casa'];
+        const missingColumns = Object.entries(colIndex).filter(([key, idx]) => idx === -1 && !opcionales.includes(key)).map(([key]) => key);
         
         if (missingColumns.length > 0) {
           setParseErrors([`Columnas requeridas faltantes: ${missingColumns.join(', ')}. Columnas encontradas: ${headers.join(', ')}`]);
@@ -307,6 +311,7 @@ export default function RegistroPagosPage() {
             fecha_recaudo: fechaPago,
             mes: mesNum,
             ano: anoNum,
+            casa: String(getValue('casa') || '').trim() || null,
           });
         }
 

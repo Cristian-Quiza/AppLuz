@@ -1,0 +1,25 @@
+# Backend FastAPI en Render. El frontend va en Cloudflare Pages (ver LuzPostalesParaiso/DEPLOYMENT.md).
+services:
+  - type: web
+    name: portales-backend
+    runtime: python
+    rootDir: LuzPostalesParaiso/backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: ENV
+        value: production
+      - key: USE_POSTGRES
+        value: "true"
+      - key: PORTAL_DESDE
+        value: "2027-01"
+      # Se llenan en el panel de Render (no van al repositorio):
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: BACKEND_CORS_ORIGINS  # URL pública de Cloudflare Pages, p. ej. https://portales.pages.dev
+        sync: false
